@@ -49,14 +49,59 @@ const DashboardKPIs = ({ totalReceitas, totalDespesas }) => {
 };
 
 // Componente Formulário de Transação
-const TransactionForm = ({ onAddTransaction }) => {
+const TransactionForm = ({ onAddTransaction, onSaveCategories }) => {
   const [descricao, setDescricao] = useState('');
   const [valor, setValor] = useState('');
   const [tipo, setTipo] = useState('receita');
   const [categoria, setCategoria] = useState('Salário');
+  const [showNewCategoryModal, setShowNewCategoryModal] = useState(false);
+  const [novaCategoria, setNovaCategoria] = useState('');
 
-  const categoriasReceita = ['Salário', 'Freelance', 'Investimento', 'Bônus', 'Outros'];
-  const categoriasDespesa = ['Alimentação', 'Transporte', 'Aluguel', 'Utilidades', 'Lazer', 'Saúde', 'Educação', 'Compras', 'Outros'];
+  const categoriasReceitaBase = ['Salário', 'Freelance', 'Investimento', 'Bônus', 'Outros'];
+  const categoriasDespesaBase = ['Alimentação', 'Transporte', 'Aluguel', 'Utilidades', 'Lazer', 'Saúde', 'Educação', 'Compras', 'Outros'];
+
+  // Carregar categorias personalizadas do localStorage
+  const [categoriasPersonalizadas, setCategoriasPersonalizadas] = useState(() => {
+    const saved = localStorage.getItem('categoriasPersonalizadas');
+    return saved ? JSON.parse(saved) : { receita: [], despesa: [] };
+  });
+
+  // Salvar categorias quando mudarem
+  useEffect(() => {
+    localStorage.setItem('categoriasPersonalizadas', JSON.stringify(categoriasPersonalizadas));
+    if (onSaveCategories) {
+      onSaveCategories(categoriasPersonalizadas);
+    }
+  }, [categoriasPersonalizadas, onSaveCategories]);
+
+  // Mesclar categorias base com personalizadas
+  const categoriasReceita = [...categoriasReceitaBase, ...categoriasPersonalizadas.receita];
+  const categoriasDespesa = [...categoriasDespesaBase, ...categoriasPersonalizadas.despesa];
+
+  const handleAddCategoria = () => {
+    if (!novaCategoria.trim()) {
+      alert('Por favor, digite um nome para a categoria');
+      return;
+    }
+
+    const categoriaExiste = 
+      categoriasReceita.includes(novaCategoria.trim()) || 
+      categoriasDespesa.includes(novaCategoria.trim());
+
+    if (categoriaExiste) {
+      alert('Esta categoria já existe!');
+      return;
+    }
+
+    setCategoriasPersonalizadas(prev => ({
+      ...prev,
+      [tipo]: [...prev[tipo], novaCategoria.trim()]
+    }));
+
+    setNovaCategoria('');
+    setShowNewCategoryModal(false);
+    setCategoria(novaCategoria.trim());
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -141,15 +186,106 @@ const TransactionForm = ({ onAddTransaction }) => {
 
           <div className="form-group">
             <label>Categoria</label>
-            <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="form-input">
-              {categoriasDisponiveis.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
+              <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="form-input" style={{ flex: 1 }}>
+                {categoriasDisponiveis.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowNewCategoryModal(true)}
+                className="btn-add-category"
+                title="Adicionar nova categoria"
+                style={{
+                  padding: '10px 15px',
+                  backgroundColor: '#4CAF50',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '16px',
+                  fontWeight: 'bold'
+                }}
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Modal para Adicionar Categoria */}
+        {showNewCategoryModal && (
+          <div className="modal-overlay" style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000
+          }}>
+            <div className="modal-content" style={{
+              backgroundColor: 'white',
+              padding: '30px',
+              borderRadius: '8px',
+              maxWidth: '400px',
+              width: '90%',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)'
+            }}>
+              <h3 style={{ marginBottom: '20px', color: '#333' }}>
+                Adicionar Nova Categoria ({tipo === 'receita' ? 'Receita' : 'Despesa'})
+              </h3>
+              <input
+                type="text"
+                value={novaCategoria}
+                onChange={(e) => setNovaCategoria(e.target.value)}
+                placeholder="Nome da categoria"
+                className="form-input"
+                style={{ marginBottom: '20px' }}
+                autoFocus
+              />
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNewCategoryModal(false);
+                    setNovaCategoria('');
+                  }}
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#6c757d',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddCategoria}
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#4CAF50',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Adicionar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <button type="submit" className="btn-submit">
           Adicionar Transação
